@@ -15,19 +15,87 @@ datasource db {
 }
 
 model User {
-  id        Int       @id @default(autoincrement())
-  username  String    @unique
-  email     String    @unique
-  password  String
-  messages  Message[]
-  createdAt DateTime  @default(now())
+  id            String    @id @default(uuid())
+  name          String
+  email         String    @unique
+  password      String    // hashed password (bcrypt)
+  avatarUrl     String?   // optional profile picture
+  status        String?   // optional "Hey there!" status message
+  isOnline      Boolean   @default(false)
+  lastSeen      DateTime? // updated on disconnect
+
+  // Relations
+  sentMessages     Message[]  @relation("SentMessages")
+  receivedMessages Message[]  @relation("ReceivedMessages")
+  groupMemberships GroupMember[]
+  groupMessages    GroupMessage[]
+  ownedGroups      Group[]    @relation("OwnerGroups")
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
 
+
+// --------------------------------------------------
+// DIRECT MESSAGES (1:1)
+// --------------------------------------------------
 model Message {
-  id        Int       @id @default(autoincrement())
-  content   String
-  sender    User      @relation(fields: [senderId], references: [id])
-  senderId  Int
-  createdAt DateTime  @default(now())
+  id          String   @id @default(uuid())
+  senderId    String
+  receiverId  String
+  content     String
+  delivered   Boolean  @default(false)
+  seen        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
 }
 
+
+// --------------------------------------------------
+// GROUP CHATS
+// --------------------------------------------------
+model Group {
+  id          String        @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String
+  createdAt   DateTime @default(now())
+  owner     User          @relation("OwnerGroups", fields: [ownerId], references: [id])
+  members   GroupMember[]
+  messages  GroupMessage[]
+}
+
+
+// A member of a group
+model GroupMember {
+  id        String   @id @default(uuid())
+  userId    String
+  groupId   String
+  role      GroupRole @default(MEMBER)
+  joinedAt  DateTime  @default(now())
+
+  user   User  @relation(fields: [userId], references: [id])
+  group  Group @relation(fields: [groupId], references: [id])
+
+  @@unique([userId, groupId])
+}
+
+
+model GroupMessage {
+  id        String   @id @default(uuid())
+  groupId   String
+  senderId  String
+  content   String
+  createdAt DateTime @default(now())
+
+  group  Group @relation(fields: [groupId], references: [id])
+  sender User  @relation(fields: [senderId], references: [id])
+}
+
+enum GroupRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
