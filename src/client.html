@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>WebSocket Chat Test</title>
+</head>
+<body>
+  <h2>WebSocket Chat Client</h2>
+
+  <label>Your User ID:</label>
+  <input id="userId" placeholder="Enter your user ID" />
+  <button id="connectBtn">Connect</button>
+
+  <hr />
+
+  <label>Message:</label>
+  <input id="msgInput" placeholder="Type a message" />
+  <select id="msgType">
+    <option value="dm">Direct Message</option>
+    <option value="group">Group Message</option>
+  </select>
+  <input id="targetId" placeholder="Receiver ID / Group ID" />
+  <button id="sendBtn">Send</button>
+
+  <h3>Chat Log:</h3>
+  <pre id="chatLog" style="background:#f0f0f0;padding:10px;height:300px;overflow:auto;"></pre>
+
+  <script>
+    let ws;
+
+    document.getElementById("connectBtn").addEventListener("click", () => {
+      const userId = document.getElementById("userId").value;
+      if (!userId) return alert("Enter your user ID");
+
+      ws = new WebSocket(`ws://localhost:3000/?userId=${userId}`);
+
+      ws.onopen = () => log("Connected to server!");
+      ws.onmessage = (event) => log("Received: " + event.data);
+      ws.onclose = () => log("Disconnected.");
+    });
+
+    document.getElementById("sendBtn").addEventListener("click", () => {
+      const msgInput = document.getElementById("msgInput").value;
+      const targetId = document.getElementById("targetId").value;
+      const type = document.getElementById("msgType").value;
+      if (!msgInput || !targetId) return alert("Message & target ID required");
+
+      const msg = {
+        content: msgInput,
+        senderId: document.getElementById("userId").value,
+      };
+
+      if (type === "dm") msg.receiverId = targetId;
+      else if (type === "group") msg.groupId = targetId;
+
+      ws.send(JSON.stringify(msg));
+      log("Sent: " + JSON.stringify(msg));
+      document.getElementById("msgInput").value = "";
+    });
+
+    function log(text) {
+      const chatLog = document.getElementById("chatLog");
+      chatLog.textContent += text + "\n";
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+  </script>
+</body>
+</html>
